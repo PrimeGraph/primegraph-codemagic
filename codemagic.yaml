@@ -37,6 +37,46 @@ definitions:
         mkdir -p "$CM_BUILD_DIR/source" "$CM_BUILD_DIR/output"
         tar -xzf "$CM_BUILD_DIR/source.tar.gz" -C "$CM_BUILD_DIR/source"
         rm "$CM_BUILD_DIR/source.tar.gz"
+    - &prepare_listing
+      name: Prepare the store listing
+      script: |
+        set -euo pipefail
+        if [ "$PG_DISTRIBUTION" != "store" ]; then
+          exit 0
+        fi
+        python3 - "$CM_BUILD_DIR/source/store" "$CM_BUILD_DIR/listing" "$CM_WORKFLOW_ID" <<'LISTING'
+        import json, pathlib, shutil, sys
+
+        source, target, platform = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
+        listing = json.loads((source / "listing.json").read_text(encoding="utf-8"))
+        description = (source / listing["description"]).read_text(encoding="utf-8")
+
+        def write(path, text):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+
+        def copy(name, path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / name, path)
+
+        if platform == "ios":
+            texts = target / "metadata" / "en-US"
+            write(texts / "name.txt", listing["name"])
+            write(texts / "description.txt", description)
+            for index, name in enumerate(listing["screenshots"]):
+                suffix = pathlib.Path(name).suffix
+                copy(name, target / "screenshots" / "en-US" / f"{index:02d}{suffix}")
+        else:
+            texts = target / "metadata" / "android" / "en-US"
+            write(texts / "title.txt", listing["name"])
+            write(texts / "full_description.txt", description)
+            if listing["logo"] is not None:
+                copy(listing["logo"], texts / "images" / f"icon{pathlib.Path(listing['logo']).suffix}")
+            for index, name in enumerate(listing["screenshots"]):
+                suffix = pathlib.Path(name).suffix
+                copy(name, texts / "images" / "phoneScreenshots" / f"{index:02d}{suffix}")
+        LISTING
+        find "$CM_BUILD_DIR/listing" -type f | sort
 
 workflows:
   ios:
@@ -45,6 +85,7 @@ workflows:
     max_build_duration: 60
     scripts:
       - *fetch_source
+      - *prepare_listing
       - name: Build the simulator app
         script: |
           set -euo pipefail
@@ -89,7 +130,27 @@ workflows:
             app-store-connect publish --path "$CM_BUILD_DIR"/output/*.ipa --testflight
           fi
           if [ "$PG_DISTRIBUTION" = "store" ]; then
-            app-store-connect publish --path "$CM_BUILD_DIR"/output/*.ipa --app-store
+            python3 - "$CM_BUILD_DIR/app-store-connect-key.json" <<'KEY'
+          import json, os, sys
+
+          key = {
+              "key_id": os.environ["APP_STORE_CONNECT_KEY_IDENTIFIER"],
+              "issuer_id": os.environ["APP_STORE_CONNECT_ISSUER_ID"],
+              "key": os.environ["APP_STORE_CONNECT_PRIVATE_KEY"],
+              "in_house": False,
+          }
+          with open(sys.argv[1], "w", encoding="utf-8") as file:
+              json.dump(key, file)
+          KEY
+            fastlane run deliver \
+              api_key_path:"$CM_BUILD_DIR/app-store-connect-key.json" \
+              app_identifier:"$PG_BUNDLE_ID" \
+              ipa:"$CM_BUILD_DIR/output/$PG_APP_NAME.ipa" \
+              metadata_path:"$CM_BUILD_DIR/listing/metadata" \
+              screenshots_path:"$CM_BUILD_DIR/listing/screenshots" \
+              overwrite_screenshots:true \
+              submit_for_review:true \
+              force:true
           fi
     artifacts:
       - output/*.ipa
@@ -101,6 +162,7 @@ workflows:
     max_build_duration: 60
     scripts:
       - *fetch_source
+      - *prepare_listing
       - name: Install Gradle
         script: |
           set -euo pipefail
@@ -137,7 +199,13 @@ workflows:
             google-play bundles publish --bundle "$CM_BUILD_DIR"/output/*.aab --track internal
           fi
           if [ "$PG_DISTRIBUTION" = "store" ]; then
-            google-play bundles publish --bundle "$CM_BUILD_DIR"/output/*.aab --track production
+            echo "$GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS" > "$CM_BUILD_DIR/google-play-key.json"
+            fastlane run supply \
+              json_key:"$CM_BUILD_DIR/google-play-key.json" \
+              package_name:"$PG_PACKAGE_NAME" \
+              aab:"$CM_BUILD_DIR/output/$PG_APP_NAME.aab" \
+              track:production \
+              metadata_path:"$CM_BUILD_DIR/listing/metadata/android"
           fi
     artifacts:
       - output/*.apk

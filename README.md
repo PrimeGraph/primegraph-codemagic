@@ -40,6 +40,15 @@ reads, 1 when unset.
 Signing and store credentials come from a secure variable group of the Codemagic application;
 `codemagic.yaml` lists their names.
 
+## Store listing
+
+The source archive carries a `store/` folder: `listing.json` names the app, its description file,
+its logo and its screenshots. A build with `PG_DISTRIBUTION` set to `store` lays them out as the
+listing of the app in the `en-US` locale and sends them to the store together with the app: to
+App Store Connect with the name, the description and the screenshots, to Google Play with the
+title, the full description, the icon and the phone screenshots. A build sent to testing carries
+no listing.
+
 ## Versions
 
 Builds are started from a tag of this repository, never from a branch, so a change of the scenario
