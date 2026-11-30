@@ -6,17 +6,23 @@
 # Variables of every build:
 #   PG_SOURCE_URL     short-lived HTTPS link to the application source, a .tar.gz
 #   PG_VERSION        version of the app, the semantic version of the deployed graph
-#   PG_BUILD_NUMBER   build number, a positive integer growing with every build of the app
 #   PG_DISTRIBUTION   build | testing | store
+#   and the plain variables of the project environment the app reads, under their own names
+#
+# Variable of an iOS build: PG_BUNDLE_ID, the bundle identifier of the app.
+# Variable of an Android build: PG_PACKAGE_NAME, the application id of the app.
+#
+# The build number is the build counter Codemagic keeps per application, PROJECT_BUILD_NUMBER.
+# The Android app reads it as PG_BUILD_NUMBER, which the build step exports.
 #
 # Variables of an iOS build with PG_DISTRIBUTION other than "build", from the variable group:
-#   PG_BUNDLE_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER,
+#   APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER,
 #   APP_STORE_CONNECT_PRIVATE_KEY, CERTIFICATE_PRIVATE_KEY
 #
 # Variables of an Android build, from the variable group:
 #   PG_KEYSTORE (base64), PG_KEYSTORE_PASSWORD, PG_KEY_ALIAS, PG_KEY_PASSWORD
 #   and with PG_DISTRIBUTION other than "build":
-#   PG_PACKAGE_NAME, GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+#   GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
 
 definitions:
   scripts:
@@ -48,7 +54,7 @@ workflows:
             -derivedDataPath "$CM_BUILD_DIR/derived" \
             CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION="$PG_VERSION" \
-            CURRENT_PROJECT_VERSION="$PG_BUILD_NUMBER"
+            CURRENT_PROJECT_VERSION="$PROJECT_BUILD_NUMBER"
           cp -R "$CM_BUILD_DIR/derived/Build/Products/Release-iphonesimulator/App.app" \
             "$CM_BUILD_DIR/output/App.app"
       - name: Set up code signing
@@ -71,7 +77,7 @@ workflows:
             --project "$CM_BUILD_DIR/source/App/App.xcodeproj" \
             --scheme App \
             --ipa-directory "$CM_BUILD_DIR/output" \
-            --archive-flags "MARKETING_VERSION=$PG_VERSION CURRENT_PROJECT_VERSION=$PG_BUILD_NUMBER"
+            --archive-flags "MARKETING_VERSION=$PG_VERSION CURRENT_PROJECT_VERSION=$PROJECT_BUILD_NUMBER"
       - name: Publish
         script: |
           set -euo pipefail
@@ -95,6 +101,7 @@ workflows:
         script: |
           set -euo pipefail
           echo "$PG_KEYSTORE" | base64 --decode > "$CM_BUILD_DIR/release.keystore"
+          export PG_BUILD_NUMBER="$PROJECT_BUILD_NUMBER"
           cd "$CM_BUILD_DIR/source"
           if [ -x ./gradlew ]; then
             GRADLE=./gradlew

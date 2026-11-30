@@ -19,12 +19,21 @@ Codemagic account a project environment is linked to, and starts builds through 
 
 ## Build variables
 
-| Variable          | Meaning                                                            |
-| ----------------- | ------------------------------------------------------------------ |
-| `PG_SOURCE_URL`   | Short-lived HTTPS link to the application source archive           |
-| `PG_VERSION`      | Version of the app: the semantic version of the deployed graph     |
-| `PG_BUILD_NUMBER` | Build number, a positive integer growing with every build          |
+| Variable          | Meaning                                                                    |
+| ----------------- | -------------------------------------------------------------------------- |
+| `PG_SOURCE_URL`   | Short-lived HTTPS link to the application source archive                   |
+| `PG_VERSION`      | Version of the app: the semantic version of the deployed graph             |
 | `PG_DISTRIBUTION` | `build` (artifacts only), `testing` (TestFlight / internal track), `store` |
+| `PG_BUNDLE_ID`    | iOS builds: the bundle identifier of the app                               |
+| `PG_PACKAGE_NAME` | Android builds: the application id of the app                              |
+
+The plain variables of the project environment the app reads travel as build variables under
+their own names; secrets are never built into an app.
+
+The build number is `PROJECT_BUILD_NUMBER`, the counter Codemagic keeps per application, so
+every build of an application gets a greater number. The iOS build passes it to Xcode as the
+project version; the Android build exports it as `PG_BUILD_NUMBER`, the version code the app
+reads, 1 when unset.
 
 Signing and store credentials come from a secure variable group of the Codemagic application;
 `codemagic.yaml` lists their names.
