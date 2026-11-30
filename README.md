@@ -19,13 +19,14 @@ Codemagic account a project environment is linked to, and starts builds through 
 
 ## Build variables
 
-| Variable          | Meaning                                                                    |
-| ----------------- | -------------------------------------------------------------------------- |
-| `PG_SOURCE_URL`   | Short-lived HTTPS link to the application source archive                   |
-| `PG_VERSION`      | Version of the app: the semantic version of the deployed graph             |
-| `PG_DISTRIBUTION` | `build` (artifacts only), `testing` (TestFlight / internal track), `store` |
-| `PG_BUNDLE_ID`    | iOS builds: the bundle identifier of the app                               |
-| `PG_PACKAGE_NAME` | Android builds: the application id of the app                              |
+| Variable                                | Meaning                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------ |
+| `PG_SOURCE_URL`                         | Short-lived HTTPS link to the application source archive                       |
+| `PG_VERSION`                            | Version of the app: the semantic version of the deployed graph                 |
+| `PG_DISTRIBUTION`                       | `build` (artifacts only), `testing` (TestFlight / internal track), `store`     |
+| `PG_APP_NAME`                           | Name the artifacts carry: the package name of the deployed graph               |
+| `PG_BUNDLE_ID`                          | iOS builds: the bundle identifier of the app                                   |
+| `PG_PACKAGE_NAME`                       | Android builds: the application id of the app                                  |
 | `PG_GRADLE_VERSION`, `PG_GRADLE_SHA256` | Android builds: the Gradle distribution the app is built with and its checksum |
 
 The plain variables of the project environment the app reads travel as build variables under

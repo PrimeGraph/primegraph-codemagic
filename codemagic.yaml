@@ -7,6 +7,7 @@
 #   PG_SOURCE_URL     short-lived HTTPS link to the application source, a .tar.gz
 #   PG_VERSION        version of the app, the semantic version of the deployed graph
 #   PG_DISTRIBUTION   build | testing | store
+#   PG_APP_NAME       name the artifacts of the build carry, the package name of the graph
 #   and the plain variables of the project environment the app reads, under their own names
 #
 # Variable of an iOS build: PG_BUNDLE_ID, the bundle identifier of the app.
@@ -57,7 +58,7 @@ workflows:
             MARKETING_VERSION="$PG_VERSION" \
             CURRENT_PROJECT_VERSION="$PROJECT_BUILD_NUMBER"
           cp -R "$CM_BUILD_DIR/derived/Build/Products/Release-iphonesimulator/App.app" \
-            "$CM_BUILD_DIR/output/App.app"
+            "$CM_BUILD_DIR/output/$PG_APP_NAME.app"
       - name: Set up code signing
         script: |
           set -euo pipefail
@@ -77,8 +78,10 @@ workflows:
           xcode-project build-ipa \
             --project "$CM_BUILD_DIR/source/App/App.xcodeproj" \
             --scheme App \
-            --ipa-directory "$CM_BUILD_DIR/output" \
+            --ipa-directory "$CM_BUILD_DIR/ipa" \
             --archive-flags "MARKETING_VERSION=$PG_VERSION CURRENT_PROJECT_VERSION=$PROJECT_BUILD_NUMBER"
+          find "$CM_BUILD_DIR/ipa" -name '*.ipa' \
+            -exec cp {} "$CM_BUILD_DIR/output/$PG_APP_NAME.ipa" \;
       - name: Publish
         script: |
           set -euo pipefail
@@ -123,8 +126,10 @@ workflows:
             -Pandroid.injected.signing.store.password="$PG_KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$PG_KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$PG_KEY_PASSWORD"
-          find app/build/outputs -name '*.apk' -exec cp {} "$CM_BUILD_DIR/output/" \;
-          find app/build/outputs -name '*.aab' -exec cp {} "$CM_BUILD_DIR/output/" \;
+          find app/build/outputs -name '*.apk' \
+            -exec cp {} "$CM_BUILD_DIR/output/$PG_APP_NAME.apk" \;
+          find app/build/outputs -name '*.aab' \
+            -exec cp {} "$CM_BUILD_DIR/output/$PG_APP_NAME.aab" \;
       - name: Publish
         script: |
           set -euo pipefail
