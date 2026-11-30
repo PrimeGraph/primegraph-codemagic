@@ -1,0 +1,122 @@
+# Build scenario Codemagic runs for iOS and Android apps deployed from PrimeGraph.
+#
+# The repository holds no application code. Every build is started through the Codemagic API
+# with the variables below; the first step downloads the application source as an archive.
+#
+# Variables of every build:
+#   PG_SOURCE_URL     short-lived HTTPS link to the application source, a .tar.gz
+#   PG_VERSION        version of the app, the semantic version of the deployed graph
+#   PG_BUILD_NUMBER   build number, a positive integer growing with every build of the app
+#   PG_DISTRIBUTION   build | testing | store
+#
+# Variables of an iOS build with PG_DISTRIBUTION other than "build", from the variable group:
+#   PG_BUNDLE_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER,
+#   APP_STORE_CONNECT_PRIVATE_KEY, CERTIFICATE_PRIVATE_KEY
+#
+# Variables of an Android build, from the variable group:
+#   PG_KEYSTORE (base64), PG_KEYSTORE_PASSWORD, PG_KEY_ALIAS, PG_KEY_PASSWORD
+#   and with PG_DISTRIBUTION other than "build":
+#   PG_PACKAGE_NAME, GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+
+definitions:
+  scripts:
+    - &fetch_source
+      name: Fetch the application source
+      script: |
+        set -euo pipefail
+        curl --fail --silent --show-error --location \
+          --output "$CM_BUILD_DIR/source.tar.gz" "$PG_SOURCE_URL"
+        mkdir -p "$CM_BUILD_DIR/source" "$CM_BUILD_DIR/output"
+        tar -xzf "$CM_BUILD_DIR/source.tar.gz" -C "$CM_BUILD_DIR/source"
+        rm "$CM_BUILD_DIR/source.tar.gz"
+
+workflows:
+  ios:
+    name: iOS
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    scripts:
+      - *fetch_source
+      - name: Build the simulator app
+        script: |
+          set -euo pipefail
+          xcodebuild build \
+            -project "$CM_BUILD_DIR/source/App/App.xcodeproj" \
+            -scheme App \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -derivedDataPath "$CM_BUILD_DIR/derived" \
+            CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="$PG_VERSION" \
+            CURRENT_PROJECT_VERSION="$PG_BUILD_NUMBER"
+          cp -R "$CM_BUILD_DIR/derived/Build/Products/Release-iphonesimulator/App.app" \
+            "$CM_BUILD_DIR/output/App.app"
+      - name: Set up code signing
+        script: |
+          set -euo pipefail
+          if [ "$PG_DISTRIBUTION" = "build" ]; then
+            exit 0
+          fi
+          keychain initialize
+          app-store-connect fetch-signing-files "$PG_BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles --project "$CM_BUILD_DIR/source/App/App.xcodeproj"
+      - name: Build the signed app
+        script: |
+          set -euo pipefail
+          if [ "$PG_DISTRIBUTION" = "build" ]; then
+            exit 0
+          fi
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/source/App/App.xcodeproj" \
+            --scheme App \
+            --ipa-directory "$CM_BUILD_DIR/output" \
+            --archive-flags "MARKETING_VERSION=$PG_VERSION CURRENT_PROJECT_VERSION=$PG_BUILD_NUMBER"
+      - name: Publish
+        script: |
+          set -euo pipefail
+          if [ "$PG_DISTRIBUTION" = "testing" ]; then
+            app-store-connect publish --path "$CM_BUILD_DIR"/output/*.ipa --testflight
+          fi
+          if [ "$PG_DISTRIBUTION" = "store" ]; then
+            app-store-connect publish --path "$CM_BUILD_DIR"/output/*.ipa --app-store
+          fi
+    artifacts:
+      - output/*.ipa
+      - output/*.app
+
+  android:
+    name: Android
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    scripts:
+      - *fetch_source
+      - name: Build the signed app
+        script: |
+          set -euo pipefail
+          echo "$PG_KEYSTORE" | base64 --decode > "$CM_BUILD_DIR/release.keystore"
+          cd "$CM_BUILD_DIR/source"
+          if [ -x ./gradlew ]; then
+            GRADLE=./gradlew
+          else
+            GRADLE=gradle
+          fi
+          "$GRADLE" :app:assembleRelease :app:bundleRelease \
+            -Pandroid.injected.signing.store.file="$CM_BUILD_DIR/release.keystore" \
+            -Pandroid.injected.signing.store.password="$PG_KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$PG_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$PG_KEY_PASSWORD"
+          find app/build/outputs -name '*.apk' -exec cp {} "$CM_BUILD_DIR/output/" \;
+          find app/build/outputs -name '*.aab' -exec cp {} "$CM_BUILD_DIR/output/" \;
+      - name: Publish
+        script: |
+          set -euo pipefail
+          if [ "$PG_DISTRIBUTION" = "testing" ]; then
+            google-play bundles publish --bundle "$CM_BUILD_DIR"/output/*.aab --track internal
+          fi
+          if [ "$PG_DISTRIBUTION" = "store" ]; then
+            google-play bundles publish --bundle "$CM_BUILD_DIR"/output/*.aab --track production
+          fi
+    artifacts:
+      - output/*.apk
+      - output/*.aab

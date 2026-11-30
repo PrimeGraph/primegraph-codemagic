@@ -1,0 +1,36 @@
+# PrimeGraph Codemagic build scenario
+
+This repository holds the one `codemagic.yaml` that Codemagic runs for every iOS and Android app
+deployed from PrimeGraph. It holds no application code and no secrets.
+
+## How it is used
+
+Codemagic starts every build from a git repository and reads the build scenario from the
+`codemagic.yaml` at its root. PrimeGraph registers this repository as the application in the
+Codemagic account a project environment is linked to, and starts builds through the Codemagic API.
+
+1. PrimeGraph assembles the final app of the deployed graph version and stores it as a `.tar.gz`
+   archive behind a short-lived link.
+2. PrimeGraph starts the `ios` or the `android` workflow, passing the link and the build
+   parameters as environment variables.
+3. The first step of the workflow downloads and unpacks the archive; the next steps build, sign
+   and, when asked, publish the app.
+4. PrimeGraph follows the build status and records the links to the build and its artifacts.
+
+## Build variables
+
+| Variable          | Meaning                                                            |
+| ----------------- | ------------------------------------------------------------------ |
+| `PG_SOURCE_URL`   | Short-lived HTTPS link to the application source archive           |
+| `PG_VERSION`      | Version of the app: the semantic version of the deployed graph     |
+| `PG_BUILD_NUMBER` | Build number, a positive integer growing with every build          |
+| `PG_DISTRIBUTION` | `build` (artifacts only), `testing` (TestFlight / internal track), `store` |
+
+Signing and store credentials come from a secure variable group of the Codemagic application;
+`codemagic.yaml` lists their names.
+
+## Versions
+
+Builds are started from a tag of this repository, never from a branch, so a change of the scenario
+never alters a deployment already made. The source of this repository lives in the PrimeGraph
+monorepo; changes are made there and released here as a new tag.
