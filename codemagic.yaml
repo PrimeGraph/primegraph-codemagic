@@ -10,7 +10,8 @@
 #   and the plain variables of the project environment the app reads, under their own names
 #
 # Variable of an iOS build: PG_BUNDLE_ID, the bundle identifier of the app.
-# Variable of an Android build: PG_PACKAGE_NAME, the application id of the app.
+# Variables of an Android build: PG_PACKAGE_NAME, the application id of the app, and
+# PG_GRADLE_VERSION with PG_GRADLE_SHA256, the Gradle distribution the app is built with.
 #
 # The build number is the build counter Codemagic keeps per application, PROJECT_BUILD_NUMBER.
 # The Android app reads it as PG_BUILD_NUMBER, which the build step exports.
