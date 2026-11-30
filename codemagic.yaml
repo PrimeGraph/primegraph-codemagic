@@ -44,7 +44,7 @@ definitions:
         if [ "$PG_DISTRIBUTION" != "store" ]; then
           exit 0
         fi
-        python3 - "$CM_BUILD_DIR/source/store" "$CM_BUILD_DIR/listing" "$CM_WORKFLOW_ID" <<'LISTING'
+        python3 - "$CM_BUILD_DIR/source/store" "$CM_BUILD_DIR/listing" "$PG_PLATFORM" <<'LISTING'
         import json, pathlib, shutil, sys
 
         source, target, platform = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
@@ -83,6 +83,9 @@ workflows:
     name: iOS
     instance_type: mac_mini_m2
     max_build_duration: 60
+    environment:
+      vars:
+        PG_PLATFORM: ios
     scripts:
       - *fetch_source
       - *prepare_listing
@@ -160,6 +163,9 @@ workflows:
     name: Android
     instance_type: linux_x2
     max_build_duration: 60
+    environment:
+      vars:
+        PG_PLATFORM: android
     scripts:
       - *fetch_source
       - *prepare_listing
