@@ -97,18 +97,27 @@ workflows:
     max_build_duration: 60
     scripts:
       - *fetch_source
+      - name: Install Gradle
+        script: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            --output "$CM_BUILD_DIR/gradle.zip" \
+            "https://services.gradle.org/distributions/gradle-$PG_GRADLE_VERSION-bin.zip"
+          if command -v sha256sum > /dev/null; then
+            echo "$PG_GRADLE_SHA256  $CM_BUILD_DIR/gradle.zip" | sha256sum --check
+          else
+            echo "$PG_GRADLE_SHA256  $CM_BUILD_DIR/gradle.zip" | shasum -a 256 --check
+          fi
+          unzip -q "$CM_BUILD_DIR/gradle.zip" -d "$CM_BUILD_DIR/gradle"
+          rm "$CM_BUILD_DIR/gradle.zip"
       - name: Build the signed app
         script: |
           set -euo pipefail
           echo "$PG_KEYSTORE" | base64 --decode > "$CM_BUILD_DIR/release.keystore"
           export PG_BUILD_NUMBER="$PROJECT_BUILD_NUMBER"
           cd "$CM_BUILD_DIR/source"
-          if [ -x ./gradlew ]; then
-            GRADLE=./gradlew
-          else
-            GRADLE=gradle
-          fi
-          "$GRADLE" :app:assembleRelease :app:bundleRelease \
+          "$CM_BUILD_DIR/gradle/gradle-$PG_GRADLE_VERSION/bin/gradle" \
+            :app:assembleRelease :app:bundleRelease \
             -Pandroid.injected.signing.store.file="$CM_BUILD_DIR/release.keystore" \
             -Pandroid.injected.signing.store.password="$PG_KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$PG_KEY_ALIAS" \
