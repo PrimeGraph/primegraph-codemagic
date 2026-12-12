@@ -98,7 +98,7 @@ workflows:
             -configuration Release \
             -sdk iphonesimulator \
             -derivedDataPath "$CM_BUILD_DIR/derived" \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY=- \
             MARKETING_VERSION="$PG_VERSION" \
             CURRENT_PROJECT_VERSION="$PROJECT_BUILD_NUMBER"
           cp -R "$CM_BUILD_DIR/derived/Build/Products/Release-iphonesimulator/App.app" \
